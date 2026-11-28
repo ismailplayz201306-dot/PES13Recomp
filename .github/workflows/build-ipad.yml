@@ -24,9 +24,17 @@ jobs:
       - name: Generate recompiled C++ code from default.xex
         run: |
           if [ ! -f "generated/ppc_recomp.0.cpp" ]; then
-            cmake -B build-tools -S thirdparty/XenonRecomp -G Ninja -DCMAKE_BUILD_TYPE=Release
+            if [ ! -f "game/xex/default.xex" ]; then
+              echo "ERROR: game/xex/default.xex is missing. Upload your Xbox 360 default.xex first."
+              exit 1
+            fi
+            RECOMP_DIR=$(find tools -maxdepth 2 -iname "*XenonRecomp*" -type d | head -n 1)
+            cmake -B build-tools -S "$RECOMP_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release
             cmake --build build-tools
-            ./build-tools/XenonRecomp/XenonRecomp config/pes13.toml
+            mkdir -p generated
+            RECOMP_BIN=$(find build-tools -type f -perm +111 -iname "*XenonRecomp*" | head -n 1)
+            TOML_FILE=$(find config -name "*.toml" | head -n 1)
+            "$RECOMP_BIN" "$TOML_FILE"
           fi
 
       - name: Build iPadOS App Bundle
