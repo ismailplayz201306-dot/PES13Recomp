@@ -19,9 +19,17 @@ jobs:
           submodules: recursive
 
       - name: Install build dependencies
-        run: brew install cmake ninja sdl3
+        run: brew install cmake ninja glslang
 
-      - name: Configure and build iPadOS app
+      - name: Generate recompiled C++ code from default.xex
+        run: |
+          if [ ! -f "generated/ppc_recomp.0.cpp" ]; then
+            cmake -B build-tools -S thirdparty/XenonRecomp -G Ninja -DCMAKE_BUILD_TYPE=Release
+            cmake --build build-tools
+            ./build-tools/XenonRecomp/XenonRecomp config/pes13.toml
+          fi
+
+      - name: Build iPadOS App Bundle
         run: |
           cmake -B build-ios -G Ninja \
             -DCMAKE_SYSTEM_NAME=iOS \
@@ -32,7 +40,7 @@ jobs:
       - name: Package into unsigned IPA
         run: |
           mkdir -p Payload
-          cp -r build-ios/*.app Payload/ || find build-ios -name "*.app" -exec cp -r {} Payload/ \;
+          find build-ios -name "*.app" -maxdepth 3 -exec cp -r {} Payload/ \;
           zip -r PES13Recomp-unsigned.ipa Payload
 
       - name: Upload unsigned IPA
