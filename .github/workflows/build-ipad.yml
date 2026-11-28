@@ -1,0 +1,42 @@
+name: Build PES13Recomp iPad IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to build (main or experimental)'
+        required: true
+        default: 'main'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout PES13Recomp with submodules
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch }}
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: brew install cmake ninja sdl3
+
+      - name: Configure and build iPadOS app
+        run: |
+          cmake -B build-ios -G Ninja \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-ios
+
+      - name: Package into unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -r build-ios/*.app Payload/ || find build-ios -name "*.app" -exec cp -r {} Payload/ \;
+          zip -r PES13Recomp-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PES13Recomp-ipad-ipa
+          path: PES13Recomp-unsigned.ipa
